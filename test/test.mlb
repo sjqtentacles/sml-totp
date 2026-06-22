@@ -1,0 +1,11 @@
+(* Test executable basis: the totp library (which pulls in the vendored
+ * sml-crypto + sml-codec + sml-base32) plus the harness and runner. *)
+$(SML_LIB)/basis/basis.mlb
+../src/totp.mlb
+harness.sml
+support.sml
+test_hotp.sml
+test_totp.sml
+test_verify.sml
+entry.sml
+main.sml

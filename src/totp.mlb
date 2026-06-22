@@ -1,0 +1,12 @@
+(* MLB for the sml-totp library: the vendored sml-crypto core (which itself
+ * re-exports the vendored sml-codec, giving us Sha1 / Sha256 / Sha512 / Hmac)
+ * plus the vendored sml-base32, plus the totp sources.
+ *
+ * The dependency .mlb files are brought in WITHOUT a `local` wrapper so that
+ * consumers (the test suite, examples) can use the crypto/codec/base32
+ * structures alongside Totp. *)
+$(SML_LIB)/basis/basis.mlb
+../lib/github.com/sjqtentacles/sml-crypto/sml-crypto.mlb
+../lib/github.com/sjqtentacles/sml-base32/base32.mlb
+totp.sig
+totp.sml
