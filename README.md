@@ -1,5 +1,7 @@
 # sml-totp
 
+[![CI](https://github.com/sjqtentacles/sml-totp/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-totp/actions/workflows/ci.yml)
+
 [HOTP](https://www.rfc-editor.org/rfc/rfc4226) (RFC 4226) and
 [TOTP](https://www.rfc-editor.org/rfc/rfc6238) (RFC 6238) one-time passwords in
 pure Standard ML — the algorithms behind every authenticator-app "6-digit
