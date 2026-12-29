@@ -10,7 +10,20 @@ structure Totp :> TOTP =
 struct
   datatype alg = SHA1 | SHA256 | SHA512
 
-  (* 8-byte big-endian encoding of a (non-negative) counter. *)
+  exception Invalid of string
+
+  fun require msg ok = if ok then () else raise Invalid msg
+
+  fun checkDigits digits =
+    require "digits must be between 6 and 9" (6 <= digits andalso digits <= 9)
+
+  (* The moving factor must fit its 8-byte encoding. *)
+  val counterLimit : LargeInt.int = 18446744073709551616   (* 2^64 *)
+  fun validCounter (c : LargeInt.int) = 0 <= c andalso c < counterLimit
+  fun checkCounter c =
+    require "counter must be between 0 and 2^64 - 1" (validCounter c)
+
+  (* 8-byte big-endian encoding of a valid counter. *)
   fun counterBytes (c : LargeInt.int) =
     let
       val radix = LargeInt.fromInt 256
@@ -22,8 +35,8 @@ struct
       String.implode (loop 8 c [])
     end
 
-  (* 10^digits; for the supported digit counts (<= 9) this stays within the
-     32-bit Int range. *)
+  (* 10^digits; for the digit counts checkDigits allows (<= 9) this stays
+     within the 32-bit Int range. *)
   fun pow10 0 = 1
     | pow10 n = 10 * pow10 (n - 1)
 
@@ -57,22 +70,37 @@ struct
     | hmacFor SHA512 = Hmac.hmacSha512
 
   fun hotp {key, counter, digits} =
-    truncate digits (Hmac.hmacSha1 key (counterBytes counter))
+    ( checkDigits digits
+    ; checkCounter counter
+    ; truncate digits (Hmac.hmacSha1 key (counterBytes counter)) )
 
   fun counterOf {time, step, t0} =
-    LargeInt.div (time - LargeInt.fromInt t0, LargeInt.fromInt step)
+    let
+      val () = require "step must be positive" (step > 0)
+      val () = require "time must not be before t0" (time >= LargeInt.fromInt t0)
+      val c = LargeInt.div (time - LargeInt.fromInt t0, LargeInt.fromInt step)
+    in
+      checkCounter c; c
+    end
 
   fun token alg secret digits counter =
     truncate digits ((hmacFor alg) secret (counterBytes counter))
 
   fun totp {secret, time, step, t0, digits, alg} =
-    token alg secret digits (counterOf {time = time, step = step, t0 = t0})
+    ( checkDigits digits
+    ; token alg secret digits (counterOf {time = time, step = step, t0 = t0}) )
 
   fun verify {secret, time, token = tok, step, t0, digits, alg, window} =
     let
+      val () = checkDigits digits
+      val () = require "window must not be negative" (window >= 0)
       val base = counterOf {time = time, step = step, t0 = t0}
       fun candidate off =
-        Hmac.constantEq tok (token alg secret digits (base + LargeInt.fromInt off))
+        let val c = base + LargeInt.fromInt off
+        in
+          validCounter c
+          andalso Hmac.constantEq tok (token alg secret digits c)
+        end
       fun loop i =
         if i > window then false
         else if candidate (~i) then true
