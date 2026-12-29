@@ -111,5 +111,7 @@ struct
       loop 0
     end
 
-  fun decodeBase32Secret s = Base32.decode s
+  (* Lenient: a 26-character secret has 2 bits beyond its 16 bytes, and issuers
+     do not always leave them zero. *)
+  fun decodeBase32Secret s = Base32.decodeLenient s
 end

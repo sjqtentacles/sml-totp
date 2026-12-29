@@ -53,6 +53,29 @@ struct
            SOME s => totp59 s
          | NONE => "decode-failed")
 
+    (* 26 characters hold 130 bits: 16 bytes and 2 bits to spare, here not zero.
+       Expected codes from Python's base64 and hmac. *)
+    ; List.app
+        (fn (b32, sha1, sha256, first) =>
+           let
+             fun code (time, digits, alg) =
+               case T.decodeBase32Secret b32 of
+                 SOME s => T.totp { secret = s, time = time, step = 30, t0 = 0
+                                  , digits = digits, alg = alg }
+               | NONE => "decode-failed"
+           in
+             Harness.checkInt (b32 ^ " is 16 bytes")
+               (16, case T.decodeBase32Secret b32 of SOME s => String.size s | NONE => ~1);
+             Harness.checkString (b32 ^ " SHA-1") (sha1, code (1111111109, 6, T.SHA1));
+             Harness.checkString (b32 ^ " SHA-256") (sha256, code (1111111109, 8, T.SHA256));
+             Harness.checkString (b32 ^ " counter 0") (first, code (0, 6, T.SHA1))
+           end)
+        [ ("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "349978", "60769410", "679988")
+        , ("JBSWY3DPEHPK3PXPJBSWY3DPE7", "896111", "14678398", "284429")
+        , ("k7mzq2xw4rtn6plhv3jyb5dgcf", "574391", "76938183", "542742") ]
+    ; checkOpt "decodeBase32Secret still rejects an impossible length"
+        (NONE, T.decodeBase32Secret "ABCDEFGHIJKLMNOPQRSTUVWXY")
+
     (* exact-step verification succeeds. *)
     ; Harness.checkBool "verify exact token (window 0)"
         (true, verify 59 "94287082" 0)

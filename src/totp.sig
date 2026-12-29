@@ -45,6 +45,8 @@ sig
     , t0 : int, digits : int, alg : alg, window : int } -> bool
 
   (* Decode a base32-encoded shared secret (RFC 4648 standard alphabet,
-     case-insensitive) into its raw bytes; NONE on malformed input. *)
+     case-insensitive) into its raw bytes; NONE on malformed input. Padding may
+     be missing or of any length, and bits left over after the last whole byte
+     are ignored, as in many 26-character secrets. *)
   val decodeBase32Secret : string -> string option
 end
