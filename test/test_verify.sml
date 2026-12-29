@@ -81,9 +81,16 @@ struct
                (fn () => totp 59 30 0 digits)
            ; checkInvalid ("verify digits = " ^ Int.toString digits)
                (fn () => verifyWith 59 30 0 digits "94287082" 1) ))
-        [~1, 0, 5, 10]
+        [~1, 0, 10]
     (* RFC 4226 Appendix D, count 0: the truncated value is 1284755224. *)
     ; Harness.checkString "hotp digits = 6" ("755224", hotp 0 6)
+    ; List.app
+        (fn (digits, code) =>
+           ( Harness.checkString ("hotp digits = " ^ Int.toString digits)
+               (code, hotp 0 digits)
+           ; Harness.checkBool ("verify digits = " ^ Int.toString digits)
+               (true, verifyWith 0 30 0 digits code 0) ))
+        [(1, "4"), (2, "24"), (3, "224"), (4, "5224"), (5, "55224")]
     ; Harness.checkString "hotp digits = 9" ("284755224", hotp 0 9)
 
     ; List.app
@@ -110,7 +117,12 @@ struct
         (hotp 0 8, totp 100 30 100 8)
     ; Harness.checkString "totp negative t0 is allowed"
         (hotp 1 8, totp 0 30 ~30 8)
-    ; checkInvalid "verify time < t0" (fn () => verify ~1 "94287082" 5)
+    ; Harness.checkBool "verify just before t0 reaches counter 0"
+        (true, verify ~1 (hotp 0 8) 1)
+    ; Harness.checkBool "verify before t0 with too small a window"
+        (false, verify ~31 (hotp 0 8) 1)
+    ; Harness.checkBool "verify before t0 does not match counter 2^64 - 1"
+        (false, verify ~1 (hotp 18446744073709551615 8) 1)
     (* At counter 0 the candidate one step back would be counter ~1, which
        used to alias 2^64 - 1. *)
     ; Harness.checkBool "verify never matches a step before t0"

@@ -17,10 +17,10 @@ sig
 
   (* Raised by `hotp`, `totp` and `verify` on a parameter outside its range,
      with a message naming it:
-       digits   6 to 9 (RFC 4226 requires at least 6)
+       digits   1 to 9 (RFC 4226 requires at least 6)
        counter  0 to 2^64 - 1
        step     at least 1
-       time     not before t0
+       time     not before t0 (`totp` only)
        window   at least 0 *)
   exception Invalid of string
 
@@ -38,9 +38,8 @@ sig
     , digits : int, alg : alg } -> string
 
   (* verify {..., token, window}: true iff `token` matches the TOTP value for
-     any counter within +/- `window` steps of `time` (steps before `t0` are
-     not considered). Each candidate is
-     compared in constant time via Hmac.constantEq. *)
+     any counter within +/- `window` steps of `time` (steps before `t0`,
+     where no code is defined, never match). Each candidate is compared in constant time via Hmac.constantEq. *)
   val verify :
     { secret : string, time : LargeInt.int, token : string, step : int
     , t0 : int, digits : int, alg : alg, window : int } -> bool

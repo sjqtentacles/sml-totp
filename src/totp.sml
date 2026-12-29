@@ -15,7 +15,7 @@ struct
   fun require msg ok = if ok then () else raise Invalid msg
 
   fun checkDigits digits =
-    require "digits must be between 6 and 9" (6 <= digits andalso digits <= 9)
+    require "digits must be between 1 and 9" (1 <= digits andalso digits <= 9)
 
   (* The moving factor must fit its 8-byte encoding. *)
   val counterLimit : LargeInt.int = 18446744073709551616   (* 2^64 *)
@@ -75,20 +75,21 @@ struct
     ; truncate digits (Hmac.hmacSha1 key (counterBytes counter)) )
 
   fun counterOf {time, step, t0} =
-    let
-      val () = require "step must be positive" (step > 0)
-      val () = require "time must not be before t0" (time >= LargeInt.fromInt t0)
-      val c = LargeInt.div (time - LargeInt.fromInt t0, LargeInt.fromInt step)
-    in
-      checkCounter c; c
-    end
+    ( require "step must be positive" (step > 0)
+    ; LargeInt.div (time - LargeInt.fromInt t0, LargeInt.fromInt step) )
 
   fun token alg secret digits counter =
     truncate digits ((hmacFor alg) secret (counterBytes counter))
 
   fun totp {secret, time, step, t0, digits, alg} =
-    ( checkDigits digits
-    ; token alg secret digits (counterOf {time = time, step = step, t0 = t0}) )
+    let
+      val () = checkDigits digits
+      val c = counterOf {time = time, step = step, t0 = t0}
+    in
+      require "time must not be before t0" (c >= 0);
+      checkCounter c;
+      token alg secret digits c
+    end
 
   fun verify {secret, time, token = tok, step, t0, digits, alg, window} =
     let
