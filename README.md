@@ -15,7 +15,7 @@ dependencies, and **deterministic**, byte-identically under both
 
 ## Status
 
-- 37 assertions, green on MLton and Poly/ML.
+- 90 assertions, green on MLton and Poly/ML.
 - Basis-library only; deterministic across compilers.
 - Vendors `sml-crypto` + `sml-codec` + `sml-base32` (Layout B), so the repo
   builds standalone.
@@ -102,6 +102,8 @@ RFC 4226 HOTP (secret "12345678901234567890", 6 digits):
 ```sml
 datatype alg = SHA1 | SHA256 | SHA512
 
+exception Invalid of string
+
 val hotp : {key : string, counter : LargeInt.int, digits : int} -> string
 
 val totp :
@@ -120,7 +122,13 @@ val decodeBase32Secret : string -> string option
 | `hotp {key, counter, digits}` | RFC 4226 HOTP (HMAC-SHA-1) for an 8-byte big-endian `counter`, as a zero-padded `digits`-length decimal string |
 | `totp {secret, time, step, t0, digits, alg}` | RFC 6238 TOTP for Unix time `time`; moving counter `T = floor((time - t0) / step)`, HMAC algorithm `alg` |
 | `verify {…, token, window}` | `true` iff `token` matches any code within `±window` steps of `time`; each candidate is compared with `Hmac.constantEq` |
-| `decodeBase32Secret s` | decode an RFC 4648 standard base32 secret (case-insensitive) to raw bytes; `NONE` on malformed input |
+| `decodeBase32Secret s` | decode an RFC 4648 standard base32 secret (case-insensitive) to raw bytes; padding is optional and leftover bits after the last whole byte are ignored; `NONE` on malformed input |
+
+`hotp`, `totp` and `verify` raise `Invalid` when a parameter is out of range:
+`digits` must be 1 to 9 (RFC 4226 requires at least 6, so use fewer only for
+systems that already do), `counter` 0 to 2^64 - 1, `step` at least 1, and
+`window` at least 0. `totp` also raises it when `time` is before `t0`; `verify`
+instead skips the steps of its window that fall before `t0`.
 
 ### Conventions
 

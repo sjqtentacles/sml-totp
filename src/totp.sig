@@ -15,6 +15,15 @@ sig
      SHA-512 are the RFC 6238 variants. *)
   datatype alg = SHA1 | SHA256 | SHA512
 
+  (* Raised by `hotp`, `totp` and `verify` on a parameter outside its range,
+     with a message naming it:
+       digits   1 to 9 (RFC 4226 requires at least 6)
+       counter  0 to 2^64 - 1
+       step     at least 1
+       time     not before t0 (`totp` only)
+       window   at least 0 *)
+  exception Invalid of string
+
   (* hotp {key, counter, digits}: RFC 4226 HOTP value (HMAC-SHA-1) for the
      given 8-byte big-endian `counter`, as a zero-padded `digits`-length
      decimal string. `key` is the raw secret bytes. *)
@@ -29,13 +38,15 @@ sig
     , digits : int, alg : alg } -> string
 
   (* verify {..., token, window}: true iff `token` matches the TOTP value for
-     any counter within +/- `window` steps of `time`. Each candidate is
-     compared in constant time via Hmac.constantEq. *)
+     any counter within +/- `window` steps of `time` (steps before `t0`,
+     where no code is defined, never match). Each candidate is compared in constant time via Hmac.constantEq. *)
   val verify :
     { secret : string, time : LargeInt.int, token : string, step : int
     , t0 : int, digits : int, alg : alg, window : int } -> bool
 
   (* Decode a base32-encoded shared secret (RFC 4648 standard alphabet,
-     case-insensitive) into its raw bytes; NONE on malformed input. *)
+     case-insensitive) into its raw bytes; NONE on malformed input. Padding may
+     be missing or of any length, and bits left over after the last whole byte
+     are ignored, as in many 26-character secrets. *)
   val decodeBase32Secret : string -> string option
 end
